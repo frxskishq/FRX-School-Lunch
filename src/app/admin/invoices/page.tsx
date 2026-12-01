@@ -16,7 +16,7 @@ export default async function Invoices() {
         <div style={{display:"flex",justifyContent:"space-between",gap:8}}><b>{new Date(g.month + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}: {sc?.name || g.school}</b><a href={`/api/admin/invoices?month=${g.month}&school=${g.school}`}>Download CSV</a></div>
         <div className="muted">{g.paid} families charged, {money(g.total)} total{g.failed ? `, ${g.failed} failed` : ""}</div>
         <details><summary>Orders ({g.lines.length})</summary>
-          {Object.entries(byFam).map(([email, ls]) => <div key={email}><b>{email}</b><table><tbody>{ls.map((l: any, i: number) => <tr key={i}><td>{fmtDate(l.lunch_date)}</td><td>{l.student}</td><td>{l.item_name}{l.refunded ? " (refunded)" : ""}</td><td>{money(l.price_cents)}</td></tr>)}</tbody></table></div>)}
+          {Object.entries(byFam).map(([email, ls]) => <div key={email}><b>{email}</b><table><tbody>{ls.map((l: any, i: number) => <tr key={i}><td>{fmtDate(l.lunch_date)}</td><td>{l.student}</td><td>{l.item_name}</td><td>{money(l.price_cents)}</td></tr>)}</tbody></table></div>)}
         </details>
       </div></div>; })}
     {failed.length > 0 && <div className="card"><b>Failed charges</b><table><tbody>{failed.map((f: any, i: number) => <tr key={i}><td>{f.month}</td><td>{f.school}</td><td>{f.email}</td><td>{money(f.total_cents)}</td></tr>)}</tbody></table></div>}

@@ -13,6 +13,7 @@ alter table invoices add column if not exists school text not null default 'hemi
 do $$ begin if exists (select 1 from pg_constraint where conname='invoices_family_id_month_key') then alter table invoices drop constraint invoices_family_id_month_key; end if; end $$;
 create unique index if not exists invoices_family_month_school on invoices(family_id, month, school);
 alter table orders add column if not exists square_payment_id text;
+alter table invoices add column if not exists lines jsonb;
 alter table students add column if not exists school text not null default 'hemingway';
 alter table orders add column if not exists school text not null default 'hemingway';
 create table if not exists login_tokens(token text primary key, email text not null, expires_at timestamptz not null);
