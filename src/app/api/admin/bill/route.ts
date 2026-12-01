@@ -49,6 +49,7 @@ export async function POST(req: Request) {
         await p.query("insert into invoices(family_id,month,school,total_cents,status,square_payment_id) values($1,$2,$3,$4,$5,$6) on conflict(family_id,month,school) do update set status=excluded.status, total_cents=excluded.total_cents, square_payment_id=excluded.square_payment_id", [f.id, month, sc.id, f.total, r.ok ? "paid" : "failed", r.ok ? r.id : null]);
         if (r.ok) {
           const lines = (await p.query(`select o.*, s.name student from orders o join students s on s.id=o.student_id where o.family_id=$1 and o.school=$3 and o.billed_at is null and o.refunded_at is null and to_char(o.lunch_date,'YYYY-MM')<=$2 order by lunch_date`, [f.id, month, sc.id])).rows;
+          await p.query("update invoices set lines=$4 where family_id=$1 and month=$2 and school=$3", [f.id, month, sc.id, JSON.stringify(lines.map((l: any) => ({ lunch_date: l.lunch_date, item_name: l.item_name, price_cents: l.price_cents, student: l.student, email: f.email })))]);
           await p.query(`update orders set billed_at=now(), square_payment_id=$4 where family_id=$1 and school=$3 and billed_at is null and refunded_at is null and to_char(lunch_date,'YYYY-MM')<=$2`, [f.id, month, sc.id, r.id]);
           await sendMail(f.email, `FRX Lunch receipt for ${sc.name}, ${month}`, lines.map((l: any) => `${fmtDate(l.lunch_date)}  ${l.student}  ${l.item_name}  ${money(l.price_cents)}`).join("\n") + `\nTotal charged: ${money(f.total)}`);
         }
