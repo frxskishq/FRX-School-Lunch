@@ -40,3 +40,7 @@ export function OrderRow({ o, menu, reported }: any) {
       {o.billed && !o.refunded && <button className="sec" style={btn} onClick={() => run({ action: "refundOrder" }, `Refund $${(o.price_cents / 100).toFixed(2)} to the family's card?`)}>Refund</button>}
       {o.refunded && <button className="sec" style={btn} onClick={() => run({ action: "deleteOrder" }, "Remove this refunded order record?")}>Remove</button>}</div></td></tr>;
 }
+export function EmailInvoiceButton({ month, school }: { month: string; school: string }) {
+  const [msg, setMsg] = useState("");
+  return <><button className="sec" style={{width:"auto",marginTop:0,padding:"0 12px"}} onClick={async () => { setMsg("Sending..."); const r: any = await call({ action: "emailInvoice", month, school }); setMsg(r.ok ? "Sent to admin" : r.error || "Failed"); }}>Email to admin</button>{msg && <span className="muted"> {msg}</span>}</>;
+}

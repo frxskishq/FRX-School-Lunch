@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"; import { isAdmin } from "@/lib/auth"; import { SCHOOLS } from "@/lib/schools"; import { money, fmtDate } from "@/lib/time"; import { invoiceLines } from "@/lib/invoices";
+import { db } from "@/lib/db"; import { isAdmin } from "@/lib/auth"; import { SCHOOLS } from "@/lib/schools"; import { EmailInvoiceButton } from "../Client"; import { money, fmtDate } from "@/lib/time"; import { invoiceLines } from "@/lib/invoices";
 export const dynamic = "force-dynamic";
 export default async function Invoices() {
   if (!(await isAdmin())) return <><h1>FRX staff</h1><a href="/admin">Log in</a></>;
@@ -13,7 +13,7 @@ export default async function Invoices() {
     {detail.map((g: any, idx: number) => { const sc = SCHOOLS.find(s => s.id === g.school); const byFam: Record<string, any[]> = {}; g.lines.forEach((l: any) => (byFam[l.email] ||= []).push(l));
       const yearHead = idx === 0 || detail[idx - 1].month.slice(0, 4) !== g.month.slice(0, 4);
       return <div key={g.month + g.school}>{yearHead && <h2>{g.month.slice(0, 4)}</h2>}<div className="card">
-        <div style={{display:"flex",justifyContent:"space-between",gap:8}}><b>{new Date(g.month + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}: {sc?.name || g.school}</b><a href={`/api/admin/invoices?month=${g.month}&school=${g.school}`}>Download CSV</a></div>
+        <div style={{display:"flex",justifyContent:"space-between",gap:8}}><b>{new Date(g.month + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}: {sc?.name || g.school}</b><span><EmailInvoiceButton month={g.month} school={g.school} /> <a href={`/api/admin/invoices?month=${g.month}&school=${g.school}`}>Download CSV</a></span></div>
         <div className="muted">{g.paid} families charged, {money(g.total)} total{g.failed ? `, ${g.failed} failed` : ""}</div>
         <details><summary>Orders ({g.lines.length})</summary>
           {Object.entries(byFam).map(([email, ls]) => <div key={email}><b>{email}</b><table><tbody>{ls.map((l: any, i: number) => <tr key={i}><td>{fmtDate(l.lunch_date)}</td><td>{l.student}</td><td>{l.item_name}</td><td>{money(l.price_cents)}</td></tr>)}</tbody></table></div>)}
