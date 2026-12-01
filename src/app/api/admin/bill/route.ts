@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time";
+import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time"; import { invoiceEmail } from "@/lib/invoiceEmail";
 export async function POST(req: Request) {
   const b = await req.json();
   if (b.action === "login") { if (b.password && b.password === process.env.ADMIN_PASSWORD) { await setSession("a", "admin"); return Response.json({ ok: true }); } return Response.json({ error: "Wrong password" }, { status: 401 }); }
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
           const lines = (await p.query(`select o.*, s.name student from orders o join students s on s.id=o.student_id where o.family_id=$1 and o.school=$3 and o.billed_at is null and o.refunded_at is null and to_char(o.lunch_date,'YYYY-MM')<=$2 order by lunch_date`, [f.id, month, sc.id])).rows;
           await p.query("update invoices set lines=$4 where family_id=$1 and month=$2 and school=$3", [f.id, month, sc.id, JSON.stringify(lines.map((l: any) => ({ lunch_date: l.lunch_date, item_name: l.item_name, price_cents: l.price_cents, student: l.student, email: f.email })))]);
           await p.query(`update orders set billed_at=now(), square_payment_id=$4 where family_id=$1 and school=$3 and billed_at is null and refunded_at is null and to_char(lunch_date,'YYYY-MM')<=$2`, [f.id, month, sc.id, r.id]);
-          await sendMail(f.email, `FRX Lunch receipt for ${sc.name}, ${month}`, lines.map((l: any) => `${fmtDate(l.lunch_date)}  ${l.student}  ${l.item_name}  ${money(l.price_cents)}`).join("\n") + `\nTotal charged: ${money(f.total)}`);
+          const em = invoiceEmail({ month, school: sc.name, lines, total: f.total, paymentId: r.id }); await sendMail(f.email, em.subject, em.text, { html: em.html });
         }
         results.push({ email: f.email, school: sc.name, total: money(f.total), status: r.ok ? "paid" : "failed: " + (r as any).error });
       }
