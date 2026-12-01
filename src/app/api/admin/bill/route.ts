@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time"; import { invoiceEmail } from "@/lib/invoiceEmail";
+import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time"; import { invoiceEmail } from "@/lib/invoiceEmail"; import { emailAdminInvoice } from "@/lib/invoiceReport";
 export async function POST(req: Request) {
   const b = await req.json();
   if (b.action === "login") { if (b.password && b.password === process.env.ADMIN_PASSWORD) { await setSession("a", "admin"); return Response.json({ ok: true }); } return Response.json({ error: "Wrong password" }, { status: 401 }); }
@@ -55,6 +55,11 @@ export async function POST(req: Request) {
         }
         results.push({ email: f.email, school: sc.name, total: money(f.total), status: r.ok ? "paid" : "failed: " + (r as any).error });
       }
+    }
+    for (const sc of targets) { // one admin email per school that had new successful charges this run
+      if (!results.some(r => r.school === sc.name && r.status === "paid")) continue;
+      const failed = results.filter(r => r.school === sc.name && r.status !== "paid").map(r => ({ email: r.email, error: r.status }));
+      try { await emailAdminInvoice(month, sc, failed); } catch (e) { console.error("[admin invoice email]", e); }
     }
     return Response.json({ ok: true, results });
   }
