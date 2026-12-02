@@ -20,8 +20,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <h2>Invoice</h2>
     {inv ? <div className="card"><div className="row"><b>Invoice #{inv.id} · {inv.status === "paid" ? "PAID" : "due at pickup"}</b><Actions kind="invoice" id={inv.id} paid={inv.status === "paid"} /></div>
       <div className="muted">Bill to {e.name} · pickup {fmtDate(e.d)} · issued {new Date(inv.created_at).toLocaleDateString("en-US")}</div>
-      <table><tbody>{byLabel(orders).map(([k, v]) => <tr key={k}><td>{k}</td><td>{String(v)} x $9.50</td><td>{money(Number(v) * 950)}</td></tr>)}<tr><td colSpan={2}><b>Total due at pickup</b></td><td><b>{money(inv.total_cents)}</b></td></tr></tbody></table>
+      <table><tbody>{orders.map((o: any) => <tr key={o.id}><td>{o.person}</td><td>{itemLabel(o.option, o.meat)}</td><td>{money(o.price_cents)}</td></tr>)}<tr><td colSpan={2}><b>Total due at pickup</b></td><td><b>{money(inv.total_cents)}</b></td></tr></tbody></table>
       <div className="muted noprint" style={{marginTop:8}}>Use your browser's Print to save a PDF.</div></div>
-      : <div className="card muted">No invoice yet. It is created after orders close ({fmtDate(jacksonCutoffDay(e.d))}, 8:00 PM Mountain). Current total: {money(total)}.</div>}
+      : <div className="card"><div className="muted">No invoice yet. It is created automatically after orders close ({fmtDate(jacksonCutoffDay(e.d))}, 8:00 PM Mountain), or invoice the whole order now. Current total: {money(total)} for {orders.length} burrito{orders.length === 1 ? "" : "s"}.</div>{orders.length > 0 && <div style={{marginTop:8}}><Actions kind="invoiceNow" id={e.id} /></div>}</div>}
   </>;
 }

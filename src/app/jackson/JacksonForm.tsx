@@ -15,8 +15,9 @@ export default function JacksonForm({ events }: { events: { id: number; companyI
   if (done) return <div className="ok">Order placed. A confirmation was emailed to you. <a href="/jackson">Place another</a></div>;
   return <>
     {err && <div className="err">{err}</div>}
-    <div className="card"><label>Company</label>
-      <select value={cid} onChange={e => { const c = +e.target.value; setCid(c); setEid(events.find(x => x.companyId === c)?.id ?? ""); }}>{companies.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+    <div className="card">{companies.length > 1 && <><label>Company</label>
+      <select value={cid} onChange={e => { const c = +e.target.value; setCid(c); setEid(events.find(x => x.companyId === c)?.id ?? ""); }}>{companies.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></>}
+      {companies.length === 1 && <div><b>{companies[0][1]}</b></div>}
       <label>Pickup date</label>
       <select value={eid} onChange={e => setEid(+e.target.value)}>{dates.map(d => <option key={d.id} value={d.id}>{d.label} at {d.time}</option>)}</select>
       {ev?.note && <div className="muted" style={{marginTop:8}}>{ev.note}</div>}</div>

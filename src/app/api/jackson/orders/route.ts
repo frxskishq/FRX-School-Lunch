@@ -3,9 +3,11 @@ import { JACKSON_MENU, BURRITO_PRICE_CENTS, jacksonOpen, slotLabel, itemLabel } 
 export async function POST(req: Request) {
   const fid = await parentId(); if (!fid) return Response.json({ error: "Not signed in" }, { status: 401 });
   const b = await req.json(); const p = await db();
-  const ev = (await p.query("select e.id, e.pickup_date::text d, e.pickup_time, c.name cname, c.active from jackson_events e join jackson_companies c on c.id=e.company_id where e.id=$1", [Number(b.eventId)])).rows[0];
+  const ev = (await p.query("select e.id, e.company_id, e.pickup_date::text d, e.pickup_time, c.name cname, c.active from jackson_events e join jackson_companies c on c.id=e.company_id where e.id=$1", [Number(b.eventId)])).rows[0];
   if (!ev || !ev.active) return Response.json({ error: "Choose a company and pickup date" }, { status: 400 });
+  const mine = (await p.query("select jackson_company_id from families where id=$1", [fid])).rows[0]?.jackson_company_id; if (!mine || mine !== ev.company_id) return Response.json({ error: "That pickup is not for your company" }, { status: 403 });
   if (!jacksonOpen(ev.d)) return Response.json({ error: "Ordering is closed for " + fmtDate(ev.d) }, { status: 400 });
+  if ((await p.query("select 1 from jackson_invoices where event_id=$1", [ev.id])).rowCount) return Response.json({ error: "This pickup has been invoiced; ordering is closed" }, { status: 400 });
   const items: any[] = Array.isArray(b.items) ? b.items : []; if (!items.length || items.length > 50) return Response.json({ error: "Add at least one burrito" }, { status: 400 });
   const rows: { person: string; option: string; meat: string | null }[] = [];
   for (const i of items) {

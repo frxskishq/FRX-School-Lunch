@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"; import { isAdmin } from "@/lib/auth"; import { generateDueInvoices, JACKSON_SLOTS } from "@/lib/jackson";
+import { db } from "@/lib/db"; import { isAdmin } from "@/lib/auth"; import { generateDueInvoices, invoiceEvent, JACKSON_SLOTS } from "@/lib/jackson";
 const slot = (s: any) => JACKSON_SLOTS.some(x => x.id === s);
 const date = (s: any) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
 export async function POST(req: Request) {
@@ -31,6 +31,9 @@ export async function POST(req: Request) {
       if (inv.rowCount) return Response.json({ error: "Invoice already generated for this pickup" }, { status: 400 });
       await p.query("delete from jackson_orders where id=$1", [Number(b.id)]); return Response.json({ ok: true });
     }
+    case "invoiceNow": { const id = await invoiceEvent(Number(b.id)); return id ? Response.json({ ok: true, id }) : Response.json({ error: "Nothing to invoice: no orders, or already invoiced" }, { status: 400 }); }
+    case "setMemberCompany": { const cid = b.companyId ? Number(b.companyId) : null;
+      await p.query("update families set jackson_company_id=$2, location='jackson' where id=$1 and ($2::int is null or exists (select 1 from jackson_companies where id=$2))", [Number(b.id), cid]); return Response.json({ ok: true }); }
     case "generateInvoices": return Response.json({ ok: true, created: (await generateDueInvoices()).length });
     case "markPaid": await p.query("update jackson_invoices set status=$2, paid_at=case when $2='paid' then now() end where id=$1", [Number(b.id), b.paid ? "paid" : "unpaid"]); return Response.json({ ok: true });
   }
