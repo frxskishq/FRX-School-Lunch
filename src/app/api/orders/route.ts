@@ -9,7 +9,12 @@ export async function POST(req: Request) {
     case "student": {
       const n = String(b.name || "").trim(); if (!n) return Response.json({ error: "Name required" }, { status: 400 });
       if (!school) return Response.json({ error: "Choose a school" }, { status: 400 });
-      await p.query("insert into students(family_id,name,school) values($1,$2,$3)", [fid, n, school.id]); return Response.json({ ok: true });
+      const gr = String(b.grade || "").trim().slice(0, 20); if (!gr) return Response.json({ error: "Grade required" }, { status: 400 });
+      await p.query("insert into students(family_id,name,school,grade) values($1,$2,$3,$4)", [fid, n, school.id, gr]); return Response.json({ ok: true });
+    }
+    case "grade": {
+      const gr = String(b.grade || "").trim().slice(0, 20); if (!gr) return Response.json({ error: "Grade required" }, { status: 400 });
+      await p.query("update students set grade=$3 where id=$1 and family_id=$2", [Number(b.studentId), fid, gr]); return Response.json({ ok: true });
     }
     case "card": {
       const f = (await p.query("select * from families where id=$1", [fid])).rows[0];
