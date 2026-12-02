@@ -6,6 +6,10 @@ export async function POST(req: Request) {
   if (b.action === "logout") { await clearSession(); return Response.json({ ok: true }); }
   const p = await db();
   if (b.action === "emailReport") { if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return Response.json({ error: "Bad date" }, { status: 400 }); const ok = await sendKitchenReport(b.date); return ok ? Response.json({ ok: true }) : Response.json({ error: "Email failed" }, { status: 500 }); }
+  if (b.action === "emailInvoice") { // re-sends the stored month-end invoice (CSV + PDF) to the admin address; charges nothing
+    const sc = schoolById(b.school); if (!sc || !/^\d{4}-\d{2}$/.test(b.month)) return Response.json({ error: "Bad request" }, { status: 400 });
+    const ok = await emailAdminInvoice(b.month, sc); return ok ? Response.json({ ok: true }) : Response.json({ error: "No paid invoices for that month, or the email failed" }, { status: 400 });
+  }
   if (b.action === "price") { await p.query("update menu_items set price_cents=$2, name=$3, active=$4 where id=$1", [b.id, b.price_cents, b.name, b.active]); return Response.json({ ok: true }); }
   if (b.action === "updateOrder" || b.action === "deleteOrder" || b.action === "refundOrder") {
     const o = (await p.query("select * from orders where id=$1", [Number(b.id)])).rows[0]; if (!o) return Response.json({ error: "Order not found" }, { status: 404 });
