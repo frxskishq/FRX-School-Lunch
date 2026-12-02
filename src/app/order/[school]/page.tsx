@@ -12,7 +12,7 @@ export default async function Order({ params }: { params: Promise<{ school: stri
   const month = (await p.query("select coalesce(sum(price_cents),0)::int t from orders where family_id=$1 and billed_at is null", [fid])).rows[0].t;
   const hr = CUTOFF_HOUR % 12 || 12, ap = CUTOFF_HOUR >= 12 ? "PM" : "AM";
   return <>
-    <div className="row"><div><h1>FRX School Lunch</h1><div className="muted">{f.email} · {school.name} · <a href="/">Change school</a></div></div>
+    <div className="row"><div><h1>FRX Online Ordering</h1><div className="muted">{f.email} · {school.name} · <a href="/">Change school</a></div></div>
       <form action="/api/logout" method="post"><button className="sec" style={{width:"auto",marginTop:0,padding:"6px 12px",fontSize:14}}>Sign out</button></form></div>
     <div className="card"><h2 style={{margin:0}}>Order {school.dayName} lunch for {school.name}</h2>
       <div className="muted">{dates.length ? `Pick a lunch date. Orders for each lunch close ${hr}:00 ${ap} Mountain Time the night before.` : `No ${school.dayName} lunch dates are open for ordering right now.`}</div></div>
