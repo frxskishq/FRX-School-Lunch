@@ -15,6 +15,7 @@ create unique index if not exists invoices_family_month_school on invoices(famil
 alter table orders add column if not exists square_payment_id text;
 alter table invoices add column if not exists lines jsonb;
 alter table students add column if not exists school text not null default 'hemingway';
+alter table students add column if not exists grade text;
 alter table orders add column if not exists school text not null default 'hemingway';
 create table if not exists login_tokens(token text primary key, email text not null, expires_at timestamptz not null);
 create table if not exists report_log(lunch_date date primary key, sent_at timestamptz default now());
@@ -27,7 +28,8 @@ export async function db() {
   if (!g.__init) g.__init = (async () => {
     await pool.query(schema);
     const { rows } = await pool.query("select count(*)::int c from menu_items");
-    if (!rows[0].c) await pool.query("insert into menu_items(name,description,price_cents) values ('Lunch A','Chicken sandwich, chips, and a piece of fruit',1200),('Lunch B','Sandwich, mac and cheese, and fruit',1500),('Lunch C','Sandwich, mac and cheese, candy, and fruit',2000)");
+    if (!rows[0].c) await pool.query("insert into menu_items(name,description,price_cents) values ('Lunch A','Chicken sandwich, chips, and a piece of fruit',1200),('Lunch B','Sandwich, mac and cheese, and fruit',1500),('Lunch C','Sandwich, mac and cheese, candy, fruit, and a juice box',2000)");
+    await pool.query("update menu_items set description='Sandwich, mac and cheese, candy, fruit, and a juice box' where name='Lunch C' and description='Sandwich, mac and cheese, candy, and fruit'");
   })();
   await g.__init;
   return pool;

@@ -5,7 +5,7 @@ import { money, fmtDate } from "./time";
 const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
 export const monthName = (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 export function invoiceCsv(lines: Line[]) {
-  return "Family,Date,Student,Lunch,Price\n" + lines.map(r => [q(r.email), r.lunch_date, q(r.student), q(r.item_name), (r.price_cents / 100).toFixed(2)].join(",")).join("\n") + "\n";
+  return "Family,Date,Student,Grade,Lunch,Price\n" + lines.map(r => [q(r.email), r.lunch_date, q(r.student), q(r.grade || ""), q(r.item_name), (r.price_cents / 100).toFixed(2)].join(",")).join("\n") + "\n";
 }
 /** One-document month-end invoice: every charged order grouped by family, with family subtotals and a grand total. */
 export async function invoicePdf(lines: Line[], month: string, school: string) {
@@ -22,8 +22,8 @@ export async function invoicePdf(lines: Line[], month: string, school: string) {
   for (const e of fams) {
     const ls = lines.filter(l => l.email === e); const sub = ls.reduce((a, l) => a + l.price_cents, 0); grand += sub;
     need(40); text(e, M, bold, 11); y -= 15;
-    for (const l of ls) { need(14); text(fmtDate(l.lunch_date), M + 10); text(l.student, M + 170); text(l.item_name, M + 290); right(money(l.price_cents), W - M); y -= 13; }
-    need(20); text("Family total", M + 290, bold); right(money(sub), W - M, bold); y -= 22;
+    for (const l of ls) { need(14); text(fmtDate(l.lunch_date), M + 10); text(l.grade ? `${l.student} (Gr ${l.grade})` : l.student, M + 150); text(l.item_name, M + 320); right(money(l.price_cents), W - M); y -= 13; }
+    need(20); text("Family total", M + 320, bold); right(money(sub), W - M, bold); y -= 22;
   }
   need(30); page.drawLine({ start: { x: M, y: y + 8 }, end: { x: W - M, y: y + 8 }, thickness: 1, color: rgb(0.2, 0.2, 0.2) });
   text(`Grand total (${fams.length} families, ${lines.length} orders)`, M, bold, 12); right(money(grand), W - M, bold, 12);
