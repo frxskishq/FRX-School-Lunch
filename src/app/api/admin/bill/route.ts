@@ -1,4 +1,4 @@
-import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time";
+import { db } from "@/lib/db"; import { isAdmin, setSession, clearSession } from "@/lib/auth"; import { SCHOOLS, schoolById } from "@/lib/schools"; import { chargeCard, refundPayment } from "@/lib/square"; import { sendMail } from "@/lib/mail"; import { sendKitchenReport } from "@/lib/report"; import { money, fmtDate } from "@/lib/time"; import { invoiceEmail } from "@/lib/invoiceEmail"; import { emailAdminInvoice } from "@/lib/invoiceReport";
 export async function POST(req: Request) {
   const b = await req.json();
   if (b.action === "login") { if (b.password && b.password === process.env.ADMIN_PASSWORD) { await setSession("a", "admin"); return Response.json({ ok: true }); } return Response.json({ error: "Wrong password" }, { status: 401 }); }
@@ -6,6 +6,10 @@ export async function POST(req: Request) {
   if (b.action === "logout") { await clearSession(); return Response.json({ ok: true }); }
   const p = await db();
   if (b.action === "emailReport") { if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return Response.json({ error: "Bad date" }, { status: 400 }); const ok = await sendKitchenReport(b.date); return ok ? Response.json({ ok: true }) : Response.json({ error: "Email failed" }, { status: 500 }); }
+  if (b.action === "emailInvoice") { // re-sends the stored month-end invoice (CSV + PDF) to the admin address; charges nothing
+    const sc = schoolById(b.school); if (!sc || !/^\d{4}-\d{2}$/.test(b.month)) return Response.json({ error: "Bad request" }, { status: 400 });
+    const ok = await emailAdminInvoice(b.month, sc); return ok ? Response.json({ ok: true }) : Response.json({ error: "No paid invoices for that month, or the email failed" }, { status: 400 });
+  }
   if (b.action === "price") { await p.query("update menu_items set price_cents=$2, name=$3, active=$4 where id=$1", [b.id, b.price_cents, b.name, b.active]); return Response.json({ ok: true }); }
   if (b.action === "updateOrder" || b.action === "deleteOrder" || b.action === "refundOrder") {
     const o = (await p.query("select * from orders where id=$1", [Number(b.id)])).rows[0]; if (!o) return Response.json({ error: "Order not found" }, { status: 404 });
@@ -49,11 +53,17 @@ export async function POST(req: Request) {
         await p.query("insert into invoices(family_id,month,school,total_cents,status,square_payment_id) values($1,$2,$3,$4,$5,$6) on conflict(family_id,month,school) do update set status=excluded.status, total_cents=excluded.total_cents, square_payment_id=excluded.square_payment_id", [f.id, month, sc.id, f.total, r.ok ? "paid" : "failed", r.ok ? r.id : null]);
         if (r.ok) {
           const lines = (await p.query(`select o.*, s.name student from orders o join students s on s.id=o.student_id where o.family_id=$1 and o.school=$3 and o.billed_at is null and o.refunded_at is null and to_char(o.lunch_date,'YYYY-MM')<=$2 order by lunch_date`, [f.id, month, sc.id])).rows;
+          await p.query("update invoices set lines=$4 where family_id=$1 and month=$2 and school=$3", [f.id, month, sc.id, JSON.stringify(lines.map((l: any) => ({ lunch_date: l.lunch_date, item_name: l.item_name, price_cents: l.price_cents, student: l.student, email: f.email })))]);
           await p.query(`update orders set billed_at=now(), square_payment_id=$4 where family_id=$1 and school=$3 and billed_at is null and refunded_at is null and to_char(lunch_date,'YYYY-MM')<=$2`, [f.id, month, sc.id, r.id]);
-          await sendMail(f.email, `FRX Lunch receipt for ${sc.name}, ${month}`, lines.map((l: any) => `${fmtDate(l.lunch_date)}  ${l.student}  ${l.item_name}  ${money(l.price_cents)}`).join("\n") + `\nTotal charged: ${money(f.total)}`);
+          const em = invoiceEmail({ month, school: sc.name, lines, total: f.total, paymentId: r.id }); await sendMail(f.email, em.subject, em.text, { html: em.html });
         }
         results.push({ email: f.email, school: sc.name, total: money(f.total), status: r.ok ? "paid" : "failed: " + (r as any).error });
       }
+    }
+    for (const sc of targets) { // one admin email per school that had new successful charges this run
+      if (!results.some(r => r.school === sc.name && r.status === "paid")) continue;
+      const failed = results.filter(r => r.school === sc.name && r.status !== "paid").map(r => ({ email: r.email, error: r.status }));
+      try { await emailAdminInvoice(month, sc, failed); } catch (e) { console.error("[admin invoice email]", e); }
     }
     return Response.json({ ok: true, results });
   }

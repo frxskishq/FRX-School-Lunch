@@ -20,6 +20,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <div className="card"><b>By student</b><table><tbody>{rows.map((r: any) => <OrderRow key={r.id} reported={!!reported} o={r} menu={menu.filter((m: any) => m.active || m.id === r.menu_item_id)} />)}</tbody></table>{!rows.length && <span className="muted">No orders.</span>}</div>
     
     <div className="noprint"><h2>Month-end billing: {school.name}</h2>
+      <p><a href="/admin/invoices">Past invoices and downloads</a></p>
       <div className="card"><div className="muted" style={{marginBottom:8}}>Unbilled orders at {school.name} only. Families with orders at both schools are charged separately for each.</div><table><tbody>{owed.map((o: any) => <tr key={o.email}><td>{o.email}</td><td>{money(o.t)}</td></tr>)}</tbody></table>{!owed.length && <span className="muted">Nothing unbilled.</span>}<BillPanel school={school.id} schoolName={school.name} /></div>
       <h2>Menu</h2><MenuEditor menu={menu} /></div>
   </>;
