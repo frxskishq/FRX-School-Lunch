@@ -38,6 +38,7 @@ export async function db() {
     const { rows } = await pool.query("select count(*)::int c from menu_items");
     if (!rows[0].c) await pool.query("insert into menu_items(name,description,price_cents) values ('Lunch A','Chicken sandwich, chips, and a piece of fruit',1200),('Lunch B','Sandwich, mac and cheese, and fruit',1500),('Lunch C','Sandwich, mac and cheese, candy, fruit, and a juice box',2000)");
     await pool.query("update menu_items set description='Sandwich, mac and cheese, candy, fruit, and a juice box' where name='Lunch C' and description='Sandwich, mac and cheese, candy, and fruit'");
+    await pool.query("insert into menu_items(name,description,price_cents) select 'Chicken Strips','Chicken strips and a piece of fruit',price_cents from menu_items where name='Lunch A' and not exists (select 1 from menu_items where name='Chicken Strips')");
   })();
   await g.__init;
   return pool;
