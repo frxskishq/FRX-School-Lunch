@@ -33,8 +33,12 @@ export async function invoicePdf(lines: Line[], month: string, school: string) {
 export async function emailAdminInvoice(month: string, school: { id: string; name: string }, failed: { email: string; error: string }[] = []) {
   const lines = await invoiceLines(month, school.id); if (!lines.length) return false;
   const total = lines.reduce((a, l) => a + l.price_cents, 0); const fams = new Set(lines.map(l => l.email)).size;
+  const famList = [...new Set(lines.map(l => l.email))].sort().map(e => {
+    const ls = lines.filter(l => l.email === e); const kids = [...new Set(ls.map(l => l.grade ? `${l.student} (Gr ${l.grade})` : l.student))].sort();
+    return `- ${e}: ${kids.join(", ")} - ${ls.length} orders, ${money(ls.reduce((a, l) => a + l.price_cents, 0))}`;
+  }).join("\n");
   const base = `frx-invoice-${month}-${school.id}`;
-  const body = `Month-end invoice for ${school.name}, ${monthName(month)}.\n\n${fams} families charged, ${lines.length} orders, ${money(total)} total.\nThe full list of orders is attached as a PDF and a CSV.` +
+  const body = `Month-end invoice for ${school.name}, ${monthName(month)}.\n\n${fams} families charged, ${lines.length} orders, ${money(total)} total.\n\nFamilies (parent email: children):\n${famList}\n\nThe full list of orders is attached as a PDF and a CSV.` +
     (failed.length ? `\n\nCharges that failed this run (not included):\n${failed.map(f => `- ${f.email}: ${f.error}`).join("\n")}` : "");
   return sendMail(process.env.INVOICE_REPORT_TO || "admin@frxskishq.com", `FRX Lunch month-end invoice: ${school.name}, ${monthName(month)}`, body,
     { attachments: [{ filename: base + ".pdf", content: await invoicePdf(lines, month, school.name) }, { filename: base + ".csv", content: invoiceCsv(lines) }] });
